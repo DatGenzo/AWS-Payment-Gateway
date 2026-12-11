@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Build output
+layers/**/python/
+*.zip
+.aws-sam/
+build/
+
+# Secrets and local config — never commit
+.env
+*.pem
+secrets*.json
+tokens*.txt
+
+# Editor / OS
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+
+# draw.io backup
+*.bkp
+*.drawio.bkp
