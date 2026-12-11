@@ -4,12 +4,12 @@ Người thực hiện: Đỗ Thành Đạt (24110192). Môi trường: Learner 
 
 ## 1. PyJWT dùng được trong Lambda qua layer — ĐẠT
 
-| Bước                                                     | Kết quả                                        | Minh chứng                                                |
-| -------------------------------------------------------- | ---------------------------------------------- | --------------------------------------------------------- |
-| Build `pg-pyjwt.zip` bằng `layers/pyjwt/build_layer.ps1` | Cài PyJWT 2.15.0, tạo zip có thư mục `python/` | `minhchung/tuan1/dat/01-Layer-Build-Local.png`            |
-| Tạo layer `pg-pyjwt` (Python 3.12, x86_64)               | Tạo thành công                                 | `02-Layer-Created.png`                                    |
-| Lambda thử `pg-layer-test` dùng `LabRole`, gắn layer     | Cấu hình đúng                                  | `03-Lambda-Config-Layer.png`, `04-Lambda-Config-Role.png` |
-| Chạy test                                                | DÁN JSON KẾT QUẢ VÀO ĐÂY                       | `05-Lambda-Test-Result.png`                               |
+| Bước                                                     | Kết quả                                                                                        | Minh chứng                                                |
+| -------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| Build `pg-pyjwt.zip` bằng `layers/pyjwt/build_layer.ps1` | Cài PyJWT 2.15.0, tạo zip có thư mục `python/`                                                 | `minhchung/tuan1/dat/01-Layer-Build-Local.png`            |
+| Tạo layer `pg-pyjwt` (Python 3.12, x86_64)               | Tạo thành công                                                                                 | `02-Layer-Created.png`                                    |
+| Lambda thử `pg-layer-test` dùng `LabRole`, gắn layer     | Cấu hình đúng                                                                                  | `03-Lambda-Config-Layer.png`, `04-Lambda-Config-Role.png` |
+| Chạy test                                                | `{"pyjwt_version": "2.15.0", "valid_token_sub": "W001", "expired_token_rejected": true}` — ĐẠT | `05-Lambda-Test-Result.png`                               |
 
 ## 2. CodeBuild với LabRole — KHÔNG ĐẠT
 
