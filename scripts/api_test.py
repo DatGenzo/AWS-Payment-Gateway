@@ -1,4 +1,4 @@
-"""B6: py scripts/api_test.py --dry-run. B7: bỏ --dry-run khi Lab đã sẵn sàng."""
+"""Kiểm thử ví. Dùng --stack payment-gateway-ci hoặc API_URL. --dry-run chỉ chạy cục bộ."""
 
 import argparse
 import os
@@ -20,11 +20,60 @@ else:
     from make_token import make_token
 
 
-REPORT = Path(__file__).resolve().parents[1] / "tests" / "api" / "results-week2.md"
+REPORT = Path(__file__).resolve().parents[1] / "tests" / "api" / "results-week3.md"
 SEED = {"W001": 1_000_000, "W002": 500_000, "W003": 100_000}
 AFTER_T01 = {"W001": 950_000, "W002": 550_000, "W003": 100_000}
 BAD_INPUT = "400 BAD_REQUEST"
 DENIED = "401/403"
+
+
+def api_url_from_outputs(outputs):
+    """Chỉ đọc đúng output ApiUrl, không phụ thuộc thứ tự."""
+    for item in outputs or []:
+        if item.get("OutputKey") == "ApiUrl":
+            url = item.get("OutputValue")
+            if isinstance(url, str) and url.strip():
+                return url.strip().rstrip("/")
+    raise ValueError("Stack thiếu output ApiUrl hoặc giá trị trống.")
+
+
+def stack_url(name):
+    # Khi dùng API_URL trên máy Duy, không cần quyền đọc stack của Đạt.
+    try:
+        import boto3
+        from botocore.exceptions import BotoCoreError, ClientError
+    except ImportError:
+        raise ValueError("Cần cài boto3 để dùng --stack.") from None
+
+    try:
+        client = boto3.client("cloudformation", region_name="us-east-1")
+        stacks = client.describe_stacks(StackName=name).get("Stacks", [])
+    except ClientError as exc:
+        code = exc.response.get("Error", {}).get("Code", "")
+        if code == "ValidationError":
+            raise ValueError("Không tìm thấy stack hoặc sai tên stack ở us-east-1.") from None
+        raise ValueError(f"Không đọc được stack ({code}). Kiểm tra phiên Lab và quyền.") from None
+    except BotoCoreError as exc:
+        raise ValueError(f"Lỗi AWS ({type(exc).__name__}). Kiểm tra phiên Lab và mạng.") from None
+    if not stacks:
+        raise ValueError("Không tìm thấy stack ở us-east-1.")
+    return api_url_from_outputs(stacks[0].get("Outputs"))
+
+
+def resolve_api_url(stack=None):
+    if stack is not None:
+        if not stack.strip():
+            raise ValueError("Tên stack không được để trống.")
+        url = stack_url(stack.strip())
+    else:
+        url = os.environ.get("API_URL", "").strip().rstrip("/")
+        if not url:
+            raise ValueError("Cần --stack hoặc biến môi trường API_URL.")
+    if not re.fullmatch(r"https://[a-z0-9]+[.]execute-api[.]us-east-1[.]amazonaws[.]com/(ci|dev)", url):
+        raise ValueError("Cần Invoke URL của API Gateway us-east-1 với stage /ci hoặc /dev.")
+    if stack and stack.strip() == "payment-gateway-ci" and not url.endswith("/ci"):
+        raise ValueError("ApiUrl của payment-gateway-ci phải trỏ tới /ci.")
+    return url
 
 
 def wallet(wallet_id, token):
@@ -223,7 +272,7 @@ def show(values):
     return ", ".join(f"{wid}={amount}" for wid, amount in values.items())
 
 
-def run(url):
+def run(url, source="API_URL"):
     plan = Cases().plan()
     start = balances(url)
     print("Trước khi chạy:", show(start))
@@ -294,10 +343,10 @@ def run(url):
         print(row)
         rows.append(row)
 
-    return finish(url, start, current, rows, notes, passed)
+    return finish(url, start, current, rows, notes, passed, source)
 
 
-def finish(url, start, current, rows, notes, passed):
+def finish(url, start, current, rows, notes, passed, source="API_URL"):
     try:
         final = balances(url)
         final_text = show(final)
@@ -311,36 +360,45 @@ def finish(url, start, current, rows, notes, passed):
         print(notes[-1])
     summary = f"{passed}/{len(rows)} ca đạt."
     print(summary)
+    stage = url.rsplit("/", 1)[-1]
+    now = datetime.now().astimezone().isoformat(timespec="seconds")
     lines = [
-        "# Kết quả kiểm thử API tuần 2", "",
-        f"Stage `dev`, {datetime.now().astimezone().isoformat(timespec='seconds')}. {summary}", "",
+        f"## Stage `{stage}` · {source} · {now}", "", summary, "",
         f"- Trước khi chạy có {show(start)}.",
         f"- Sau khi chạy có {final_text}.", "",
         "| ID | Mong đợi | Thực tế | Kết quả | Thời gian (ms) |",
         "|---|---|---|---|---:|", *rows, "",
-        "## Đối chiếu giao dịch và số dư", "",
+        "### Đối chiếu giao dịch và số dư", "",
         *["- " + note for note in notes], "",
     ]
     REPORT.parent.mkdir(parents=True, exist_ok=True)
-    REPORT.write_text("\n".join(lines), encoding="utf-8")
+    # Nối lượt của Duy vào báo cáo Đạt đã đẩy lên, giữ nguyên minh chứng tuần 2.
+    with REPORT.open("a", encoding="utf-8") as report:
+        if report.tell() == 0:
+            report.write("# Kết quả kiểm thử API tuần 3\n")
+        report.write("\n" + "\n".join(lines))
     print("Đã ghi", REPORT)
     return 0 if passed == len(rows) and same else 1
 
 
 def main():
     parser = argparse.ArgumentParser(description="Kiểm thử API ví trên Learner Lab.")
+    parser.add_argument("--stack", help="Tên stack CloudFormation, ưu tiên hơn API_URL")
     parser.add_argument("--dry-run", action="store_true", help="Chỉ chuẩn bị request trên máy")
     args = parser.parse_args()
     if args.dry_run:
         preview()
         return 0
-    url = os.environ.get("API_URL", "").strip().rstrip("/")
-    if not re.fullmatch(r"https://[a-z0-9]+[.]execute-api[.]us-east-1[.]amazonaws[.]com/dev", url):
-        parser.error("Cần Invoke URL của API Gateway us-east-1 với stage /dev. B6 dùng --dry-run.")
+    try:
+        url = resolve_api_url(args.stack)
+    except ValueError as exc:
+        parser.error(str(exc))
     if not os.environ.get("JWT_SECRET", "").strip():
         parser.error("Thiếu JWT_SECRET. B6 dùng --dry-run.")
     try:
-        return run(url)
+        source = "--stack" if args.stack else "API_URL"
+        print(f"Nguồn URL: {source} | Stage: {url.rsplit('/', 1)[-1]}")
+        return run(url, source)
     except RuntimeError as exc:
         print("Dừng trước khi chuyển tiền.", exc)
         return 2
