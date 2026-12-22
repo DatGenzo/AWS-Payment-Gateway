@@ -1,0 +1,16 @@
+# Cau hinh sam deploy cho stack payment-gateway-ci tren account chinh 771378210330.
+# Chay tu thu muc infra/:  sam deploy
+# Account khac: them --role-arn va --parameter-overrides LabRoleArn=... khi chay.
+version = 0.1
+
+[default.deploy.parameters]
+stack_name = "payment-gateway-ci"
+region = "us-east-1"
+resolve_s3 = true
+s3_prefix = "payment-gateway-ci"
+capabilities = "CAPABILITY_IAM CAPABILITY_AUTO_EXPAND"
+role_arn = "arn:aws:iam::771378210330:role/LabRole"
+parameter_overrides = "Stage=ci LabRoleArn=arn:aws:iam::771378210330:role/LabRole JwtIssuer=payment-gateway-test-issuer JwtAudience=payment-gateway-api AuthorizerCacheTtl=0"
+tags = "Project=payment-gateway Owner=24110192 Week=3"
+confirm_changeset = false
+fail_on_empty_changeset = false

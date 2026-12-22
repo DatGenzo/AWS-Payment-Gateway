@@ -1,0 +1,190 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  Payment Gateway (mo phong) - API Gateway + Lambda Authorizer (PyJWT) + DynamoDB TransactWriteItems.
+  Mot stack cho moi Stage; ten tai nguyen co hau to -<Stage> de khong trung ban dung tay tren Console.
+
+# ---------------------------------------------------------------------------
+# Tham so: doi gia tri khi deploy (samconfig.toml hoac --parameter-overrides),
+# khong phai sua template.
+# ---------------------------------------------------------------------------
+Parameters:
+  Stage:
+    Type: String
+    Default: ci
+    AllowedPattern: "^[a-z0-9]+$"
+    Description: Ten moi truong, dung lam hau to ten tai nguyen va ten stage cua API.
+  LabRoleArn:
+    Type: String
+    Description: ARN cua LabRole (Learner Lab khong cho tao IAM role, moi Lambda dung role nay).
+  JwtIssuer:
+    Type: String
+    Default: payment-gateway-test-issuer
+    Description: Gia tri iss bat buoc trong JWT.
+  JwtAudience:
+    Type: String
+    Default: payment-gateway-api
+    Description: Gia tri aud bat buoc trong JWT.
+  AuthorizerCacheTtl:
+    Type: Number
+    Default: 0
+    MinValue: 0
+    MaxValue: 3600
+    Description: So giay API Gateway cache ket qua authorizer (0 = tat cache, xem D-20).
+
+# Cau hinh chung cho ca 3 Lambda.
+Globals:
+  Function:
+    Runtime: python3.12
+    Architectures:
+      - x86_64
+    Handler: lambda_function.lambda_handler
+    Timeout: 15
+    MemorySize: 128
+    # Role khong dat o Globals duoc (SAM khong ho tro) -> khai bao trong tung ham.
+
+Resources:
+  # ------------------------------- DynamoDB -------------------------------
+  WalletsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub Wallets-${Stage}
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: walletId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: walletId
+          KeyType: HASH
+
+  TransactionsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub Transactions-${Stage}
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: txId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: txId
+          KeyType: HASH
+
+  IdempotencyTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub Idempotency-${Stage}
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: requestId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: requestId
+          KeyType: HASH
+      TimeToLiveSpecification:
+        AttributeName: expiresAt
+        Enabled: true
+
+  # ---------------------------- Secrets Manager ----------------------------
+  # Khoa ky JWT do AWS sinh ngau nhien, khong ai go tay, khong nam trong Git.
+  # Khong dat Name: neu stack bi rollback, secret co ten co dinh se nam trong
+  # thoi gian cho xoa 7-30 ngay va lan deploy sau bao trung ten.
+  JwtSecret:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      Description: !Sub Khoa HS256 ky JWT cho payment-gateway stage ${Stage}
+      GenerateSecretString:
+        PasswordLength: 48
+        ExcludePunctuation: true
+
+  # -------------------------------- Layer ---------------------------------
+  # Zip build san bang layers/pyjwt/build_layer.ps1 (trong zip co thu muc python/).
+  PyJwtLayer:
+    Type: AWS::Serverless::LayerVersion
+    Properties:
+      LayerName: !Sub pg-pyjwt-${Stage}
+      Description: PyJWT 2.15.0
+      ContentUri: ../layers/pyjwt/pg-pyjwt.zip
+      CompatibleRuntimes:
+        - python3.12
+      CompatibleArchitectures:
+        - x86_64
+      RetentionPolicy: Delete
+
+  # ------------------------------- Lambda ---------------------------------
+  AuthorizerFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub pg-authorizer-${Stage}
+      CodeUri: ../backend/authorizer/
+      Role: !Ref LabRoleArn
+      Layers:
+        - !Ref PyJwtLayer
+      Environment:
+        Variables:
+          SECRET_ID: !Ref JwtSecret
+          JWT_ISSUER: !Ref JwtIssuer
+          JWT_AUDIENCE: !Ref JwtAudience
+
+  TransferFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub pg-transfer-${Stage}
+      CodeUri: ../backend/transfer/
+      Role: !Ref LabRoleArn
+      Environment:
+        Variables:
+          WALLETS_TABLE: !Ref WalletsTable
+          TRANSACTIONS_TABLE: !Ref TransactionsTable
+          IDEMPOTENCY_TABLE: !Ref IdempotencyTable
+      Events:
+        PostTransfer:
+          Type: Api
+          Properties:
+            RestApiId: !Ref PaymentApi
+            Path: /transfers
+            Method: post
+
+  GetWalletFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub pg-get-wallet-${Stage}
+      CodeUri: ../backend/get_wallet/
+      Role: !Ref LabRoleArn
+      Environment:
+        Variables:
+          WALLETS_TABLE: !Ref WalletsTable
+      Events:
+        GetWallet:
+          Type: Api
+          Properties:
+            RestApiId: !Ref PaymentApi
+            Path: /wallets/{id}
+            Method: get
+
+  # ----------------------------- API Gateway ------------------------------
+  PaymentApi:
+    Type: AWS::Serverless::Api
+    Properties:
+      Name: !Sub payment-gateway-api-${Stage}
+      StageName: !Ref Stage
+      OpenApiVersion: "3.0" # tranh SAM tao them stage thua ten "Stage"
+      Auth:
+        DefaultAuthorizer: JwtAuthorizer
+        Authorizers:
+          JwtAuthorizer:
+            FunctionArn: !GetAtt AuthorizerFunction.Arn
+            FunctionPayloadType: TOKEN
+            Identity:
+              Header: Authorization
+              ReauthorizeEvery: !Ref AuthorizerCacheTtl
+
+Outputs:
+  ApiUrl:
+    Description: Invoke URL cua API (scripts doc output nay qua --stack).
+    Value: !Sub https://${PaymentApi}.execute-api.${AWS::Region}.amazonaws.com/${Stage}
+  JwtSecretArn:
+    Description: ARN cua secret chua khoa ky JWT (lay gia tri bang aws secretsmanager get-secret-value).
+    Value: !Ref JwtSecret
+  WalletsTableName:
+    Description: Ten bang Wallets cua stack (dung cho seed_wallets.py --table).
+    Value: !Ref WalletsTable
