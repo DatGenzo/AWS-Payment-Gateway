@@ -1,4 +1,4 @@
-"""Nạp ba ví mẫu vào bảng Wallets của AWS Academy Learner Lab."""
+"""Nạp ba ví mẫu vào bảng Wallets (mặc định) hoặc bảng của stack SAM, ví dụ Wallets-ci."""
 
 import argparse
 from datetime import datetime, timezone
@@ -11,11 +11,12 @@ WALLETS = [
 ]
 
 
-def seed_wallets(reset=False):
+def seed_wallets(reset=False, table_name="Wallets"):
     import boto3
 
     dynamodb = boto3.resource("dynamodb", region_name="us-east-1")
-    table = dynamodb.Table("Wallets")
+    table = dynamodb.Table(table_name)
+    print(f"Bảng: {table_name}")
 
     for wallet_id, balance, owner_name in WALLETS:
         item = {
@@ -49,5 +50,10 @@ if __name__ == "__main__":
         action="store_true",
         help="Ghi lại W001, W002, W003 với thông tin và số dư ban đầu.",
     )
+    parser.add_argument(
+        "--table",
+        default="Wallets",
+        help="Tên bảng ví, ví dụ Wallets-ci cho stack payment-gateway-ci (mặc định Wallets).",
+    )
     args = parser.parse_args()
-    seed_wallets(reset=args.reset)
+    seed_wallets(reset=args.reset, table_name=args.table)
