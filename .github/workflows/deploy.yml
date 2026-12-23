@@ -1,0 +1,116 @@
+# CI/CD cho Payment Gateway (phuong an thay CodePipeline/CodeBuild bi chan trong Learner Lab).
+#
+# - Job "unit-test": chay tu dong moi lan push/pull request vao main. Khong can AWS.
+# - Job "deploy": CHI chay khi bam "Run workflow" (workflow_dispatch), vi credentials
+#   Learner Lab chi song trong mot phien lab. Truoc khi chay: Start Lab, cap nhat 3 secret
+#   AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_SESSION_TOKEN (Settings > Secrets and variables > Actions).
+#   Job deploy chi chay khi unit-test PASS (needs: unit-test).
+name: CI-CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: payment-gateway-ci
+  cancel-in-progress: false
+
+env:
+  STACK_NAME: payment-gateway-ci
+  AWS_REGION: us-east-1
+  PYTHONUTF8: "1"
+
+jobs:
+  unit-test:
+    name: Unit test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Cai thu vien test
+        run: python -m pip install pytest boto3 requests PyJWT==2.15.0
+
+      - name: Chay unit test
+        run: python -m pytest -q tests/unit
+
+  deploy:
+    name: Deploy stack payment-gateway-ci
+    needs: unit-test
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Cai thu vien cho script
+        run: python -m pip install boto3 PyJWT==2.15.0
+
+      - uses: aws-actions/setup-sam@v3
+        with:
+          use-installer: true
+
+      - name: Nap credentials Learner Lab
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Kiem tra account
+        run: aws sts get-caller-identity --query "[Account, Arn]" --output text
+
+      - name: Build layer PyJWT
+        working-directory: layers/pyjwt
+        run: |
+          python -m pip install -r requirements.txt -t python --no-cache-dir
+          zip -qr pg-pyjwt.zip python
+          ls -l pg-pyjwt.zip
+
+      - name: sam validate --lint
+        working-directory: infra
+        run: sam validate --lint
+
+      - name: sam deploy
+        working-directory: infra
+        run: sam deploy --no-progressbar
+
+      - name: Doc output cua stack
+        run: |
+          out() {
+            aws cloudformation describe-stacks --stack-name "$STACK_NAME" \
+              --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" --output text
+          }
+          API_URL=$(out ApiUrl)
+          WALLETS_TABLE=$(out WalletsTableName)
+          SECRET_ARN=$(out JwtSecretArn)
+          JWT_SECRET=$(aws secretsmanager get-secret-value --secret-id "$SECRET_ARN" \
+            --query SecretString --output text)
+          echo "::add-mask::$JWT_SECRET"
+          echo "API_URL=$API_URL" >> "$GITHUB_ENV"
+          echo "WALLETS_TABLE=$WALLETS_TABLE" >> "$GITHUB_ENV"
+          echo "JWT_SECRET=$JWT_SECRET" >> "$GITHUB_ENV"
+          echo "ApiUrl: $API_URL | Bang vi: $WALLETS_TABLE | Do dai khoa: ${#JWT_SECRET}"
+
+      - name: Reset vi va smoke test
+        run: |
+          python scripts/seed_wallets.py --table "$WALLETS_TABLE" --reset
+          python scripts/smoke_api.py | tee smoke.txt
+          grep -qx "7/7 PASS" smoke.txt
+
+      - name: Reset vi sau smoke test
+        if: always() && env.WALLETS_TABLE != ''
+        run: python scripts/seed_wallets.py --table "$WALLETS_TABLE" --reset
