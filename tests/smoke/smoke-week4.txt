@@ -1,4 +1,12 @@
-﻿Smoke test week 4 | Stage ci | 2026-12-28T22:45:48+07:00 | Lab vua bat, request dau tien
 API_URL = https://raokbh67l7.execute-api.us-east-1.amazonaws.com/ci
 
+Case                     Mong đợi  Thực tế      ms  Kết quả  Body
+GET ví của mình               200      200   13694  PASS     {"walletId": "W001", "balance": 1000000}
+GET ví người khác             403      403     890  PASS     {"error": "FORBIDDEN_WALLET"}
+POST chuyển 10.000            201      201    7730  PASS     {"txId": "TX-cf76ff46a32f444d85026583c27a1190", "from": "W001", "to": "W002", "amount": 10
+POST gửi lại cùng key         409      409     905  PASS     {"error": "DUPLICATE_REQUEST", "txId": "TX-cf76ff46a32f444d85026583c27a1190"}
+Không có token                401      401     775  PASS     {"message":"Unauthorized"}
+Token hết hạn                 401      401     845  PASS     {"message":"Unauthorized"}
+Token sai aud                 401      401     784  PASS     {"message":"Unauthorized"}
 
+7/7 PASS
