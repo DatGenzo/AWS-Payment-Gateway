@@ -1,0 +1,4 @@
+﻿Smoke test week 4 | Stage ci | 2026-12-28T22:45:48+07:00 | Lab vua bat, request dau tien
+API_URL = https://raokbh67l7.execute-api.us-east-1.amazonaws.com/ci
+
+
