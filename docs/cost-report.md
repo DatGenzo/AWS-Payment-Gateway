@@ -6,13 +6,13 @@ Phạm vi gồm môi trường dựng tay dev và stack payment-gateway-ci tại
 
 **Sau phiên tải, tài khoản của Đạt hiển thị đã dùng 0,40 USD trên 50 USD (0,8%), còn 49,60 USD.** Mức hiển thị tăng 0,10 USD so với lần ghi nhận ngày 27/12.
 
-| Tài khoản và mốc | Thời điểm đối chiếu (UTC+7) | Đã dùng | Hạn mức | Còn lại |
+| Tài khoản và mốc | Thời điểm chụp (UTC+7) | Đã dùng | Hạn mức | Còn lại |
 |---|---|---:|---:|---:|
 | Đạt, trước tải | 27/12/2026 10:15:10 | 0,30 | 50 | 49,70 |
 | Duy, trước tải | 28/12/2026 01:04 | 0,00 | 50 | 50,00 |
-| Đạt, sau tải | 30/12/2026, ngày đối chiếu ảnh | 0,40 | 50 | 49,60 |
+| Đạt, sau tải | 29/12/2026 14:57 | 0,40 | 50 | 49,60 |
 
-Nguồn là ba ảnh AWS Academy Learner Lab do hai thành viên cung cấp. Ảnh sau tải hiển thị “Used $0.4 of $50”. Ảnh không hiện ngày giờ hệ thống nên chưa xác định được giờ chụp. Đồng hồ 00:00 là thời lượng Lab còn lại.
+Nguồn là ba ảnh AWS Academy Learner Lab do hai thành viên cung cấp. Ảnh sau tải hiển thị “Used $0.4 of $50”. Đạt xác nhận thời điểm chụp ảnh sau tải là 14:57 ngày 29/12/2026 (UTC+7).
 
 Chỉ số Used cộng dồn hoạt động của toàn tài khoản. Khoảng giữa hai lần ghi nhận còn có các hoạt động khác ngoài 598,4 giây chạy tải. Vì vậy, mức chênh 0,10 USD không cho biết riêng chi phí của 320 lệnh chuyển tiền. Các phép tính ở mục 2 và 3 được trình bày độc lập với số dư ngân sách.
 
