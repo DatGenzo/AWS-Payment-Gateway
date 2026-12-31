@@ -9,10 +9,10 @@ API chuyển tiền giữa các ví điện tử giả lập. Request phải có
 
 ## Thành viên
 
-| MSSV | Họ và tên | Phụ trách chính |
-|---|---|---|
-| 24110192 | Đỗ Thành Đạt | Lambda Authorizer, JWT, Secrets Manager, Lambda chuyển tiền, SAM, CI/CD |
-| 24110177 | Bùi Đức Duy | DynamoDB, API xem số dư, script cấp JWT test, kiểm thử, load test, SNS/Alarm, sơ đồ |
+| MSSV     | Họ và tên    | Phụ trách chính                                                                     |
+| -------- | ------------ | ----------------------------------------------------------------------------------- |
+| 24110192 | Đỗ Thành Đạt | Lambda Authorizer, JWT, Secrets Manager, Lambda chuyển tiền, SAM, CI/CD             |
+| 24110177 | Bùi Đức Duy  | DynamoDB, API xem số dư, script cấp JWT test, kiểm thử, load test, SNS/Alarm, sơ đồ |
 
 ## Môi trường
 
@@ -49,9 +49,11 @@ AWS-Payment-Gateway/
 
 ## Tiến độ
 
-| Tuần | Nội dung | Trạng thái |
-|---|---|---|
-| 1 | Tìm hiểu dịch vụ, thiết kế kiến trúc, API, CSDL, kiểm tra rủi ro LabRole và PyJWT | Đang làm |
-| 2 | Authorizer, API chuyển tiền, API xem số dư, kiểm thử từng phần | Chưa làm |
-| 3 | CloudWatch Alarm + SNS, SAM template, CI/CD | Chưa làm |
-| 4 | Load test, chi phí, dọn tài nguyên, báo cáo, video demo | Chưa làm |
+| Tuần | Nội dung                                                                          | Trạng thái |
+| ---- | --------------------------------------------------------------------------------- | ---------- |
+| 1    | Tìm hiểu dịch vụ, thiết kế kiến trúc, API, CSDL, kiểm tra rủi ro LabRole và PyJWT | Xong       |
+| 2    | Authorizer, API chuyển tiền, API xem số dư, kiểm thử từng phần                    | Xong       |
+| 3    | CloudWatch Alarm + SNS, SAM template, CI/CD thay thế                              | Xong       |
+| 4    | Load test, chi phí, dọn tài nguyên, báo cáo, video demo                           | Xong       |
+
+Báo cáo cuối: [docs/final-report.md](docs/final-report.md).
