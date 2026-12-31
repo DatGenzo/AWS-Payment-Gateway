@@ -1,0 +1,12 @@
+API_URL = https://raokbh67l7.execute-api.us-east-1.amazonaws.com/ci
+
+Case                     Mong đợi  Thực tế      ms  Kết quả  Body
+GET ví của mình               200      200   14046  PASS     {"walletId": "W001", "balance": 1000000}
+GET ví người khác             403      403    1017  PASS     {"error": "FORBIDDEN_WALLET"}
+POST chuyển 10.000            201      201    6963  PASS     {"txId": "TX-5c844dd4f3234f43b8c5e5870740d1b0", "from": "W001", "to": "W002", "amount": 10
+POST gửi lại cùng key         409      409     512  PASS     {"error": "DUPLICATE_REQUEST", "txId": "TX-5c844dd4f3234f43b8c5e5870740d1b0"}
+Không có token                401      401     902  PASS     {"message":"Unauthorized"}
+Token hết hạn                 401      401     347  PASS     {"message":"Unauthorized"}
+Token sai aud                 401      401     846  PASS     {"message":"Unauthorized"}
+
+7/7 PASS

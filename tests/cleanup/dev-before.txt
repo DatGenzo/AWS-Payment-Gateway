@@ -1,0 +1,17 @@
+== Thoi diem
+2026-12-31 22:33:50 +07:00
+== API Gateway (id, ten)
+raokbh67l7	payment-gateway-api-ci
+x49qykfzz6	payment-gateway-api
+== Lambda pg-*
+pg-get-wallet	pg-authorizer	pg-transfer	pg-transfer-ci	pg-get-wallet-ci	pg-layer-test	pg-authorizer-ci
+== DynamoDB
+Idempotency	Idempotency-ci	Transactions	Transactions-ci	Wallets	Wallets-ci
+== Secrets
+payment-gateway/jwt-secret	JwtSecret-4hGeJd0v517V
+== Layer pg-pyjwt (version)
+1
+== Log groups /aws/lambda/pg-*
+/aws/lambda/pg-authorizer	/aws/lambda/pg-authorizer-ci	/aws/lambda/pg-get-wallet	/aws/lambda/pg-get-wallet-ci	/aws/lambda/pg-layer-test	/aws/lambda/pg-transfer	/aws/lambda/pg-transfer-ci
+== Alarms
+pg-api-5xx-ci	pg-lambda-errors-ci	pg-transaction-canceled-ci
